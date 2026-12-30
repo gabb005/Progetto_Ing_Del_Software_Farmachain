@@ -1,0 +1,193 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Farmachain – Lotto</title>
+  <style>
+    * { box-sizing: border-box; }
+    body { margin: 0; font-family: system-ui, -apple-system, "Segoe UI", sans-serif; background: #f1f4f8; color: #1c2430; }
+    header { background: #1d4e89; color: #fff; padding: 0.9rem 1rem; }
+    header .logo { font-weight: 700; font-size: 1.1rem; }
+    header .chi { font-size: 0.8rem; opacity: 0.85; margin-top: 0.2rem; }
+    main { padding: 1rem; max-width: 520px; margin: 0 auto; }
+    .card { background: #fff; border: 1px solid #e1e6ec; border-radius: 10px; padding: 1rem; margin-bottom: 0.8rem; }
+    .stato { text-align: center; font-size: 1.5rem; font-weight: 700; padding: 1.2rem 0.5rem; border-radius: 10px; }
+    .stato small { display: block; font-size: 0.85rem; font-weight: 500; margin-top: 0.3rem; }
+    .Utilizzabile { background: #dafbe1; color: #116329; }
+    .Da-controllare { background: #ffebe9; color: #a40e26; }
+    .Arrivo { background: #ddf4ff; color: #0a3069; }
+    .riga { display: flex; justify-content: space-between; gap: 1rem; padding: 0.45rem 0; border-bottom: 1px solid #eef1f5; font-size: 0.92rem; }
+    .riga:last-child { border-bottom: none; }
+    .riga span:first-child { color: #5b6778; }
+    .riga span:last-child { text-align: right; font-weight: 600; }
+    h2 { font-size: 0.95rem; margin: 0 0 0.5rem; }
+    .evento { font-size: 0.85rem; padding: 0.4rem 0; border-bottom: 1px solid #eef1f5; }
+    .evento:last-child { border-bottom: none; }
+    .evento .ora { color: #6b7686; font-size: 0.75rem; }
+    .nota { font-size: 0.75rem; color: #5b6778; text-align: center; }
+    .errore { background: #ffebe9; border: 1px solid #b3261e; padding: 0.8rem; border-radius: 8px; }
+    .nfc-box { border-radius: 10px; padding: 0.85rem 1rem; margin-bottom: 0.8rem; font-size: 0.9rem; border: 1px solid; }
+    .nfc-box strong { display: block; margin-bottom: 0.2rem; }
+    .nfc-box.autentico { background: #dafbe1; border-color: #1a7f37; color: #116329; }
+    .nfc-box.contraffatto { background: #ffebe9; border-color: #b3261e; color: #a40e26; }
+    .nfc-box.neutro { background: #fff8c5; border-color: #bf8700; color: #6e4e00; }
+    .nfc-box.attenzione { background: #fff8c5; border-color: #bf8700; color: #6e4e00; }
+    .nfc-box .prova { display: block; margin-top: 0.45rem; font-size: 0.78rem; opacity: 0.9; word-break: break-all; }
+    .avvio-nao { text-align: center; }
+    .avvio-nao button { width: 100%; padding: 0.9rem; font-size: 1rem; font-weight: 600; border: none;
+                        border-radius: 8px; background: #1d4e89; color: #fff; cursor: pointer; }
+    .avvio-nao button:disabled { opacity: 0.6; cursor: default; }
+    .avvio-nao p { margin: 0.5rem 0 0; font-size: 0.85rem; }
+    .avvio-nao .scelte { display: flex; gap: 0.5rem; margin-top: 0.7rem; }
+    .avvio-nao .scelte button { flex: 1; }
+    .avvio-nao button.manomesso { background: #b3261e; }
+    .avvio-nao button.integro { background: #1a7f37; }
+    #messaggio-nao:empty { display: none; }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="logo">Farmachain</div>
+    <div class="chi" id="chi">Consultazione del lotto</div>
+  </header>
+  <main>
+    <div id="messaggio-nao" class="card"></div>
+    <div id="contenuto"><p class="nota">Caricamento dalla blockchain…</p></div>
+  </main>
+
+<script>
+// Pagina aperta avvicinando un telefono qualsiasi (sulla LAN) al tag NFC del sigillo:
+// http://<IP-del-PC>:5000/lotto/<id>?uid=<UID>&mac=<MAC>
+// All'apertura registra UNA scansione e il server certifica il sigillo (tag registrato sulla
+// blockchain + URL firmato). Poi consultazione in sola lettura (RF-4.6, RF-4.7) come destinatario.
+const idLotto = Number(location.pathname.split("/").pop());
+const params = new URLSearchParams(location.search);
+const ruolo = params.get("ruolo") || "destinatario";
+const uidNfc = params.get("uid");
+const macNfc = params.get("mac");
+const gradi = (d) => (d / 10).toFixed(1).replace(".", ",");
+const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => (
+  { "&": "&amp;", "<": "&lt;", ">": "&gt;", "\"": "&quot;", "'": "&#39;" }[c]
+));
+
+async function carica() {
+  try {
+    const qs = new URLSearchParams({ ruolo });
+    if (uidNfc !== null) qs.set("uid", uidNfc);
+    if (macNfc !== null) qs.set("mac", macNfc);
+    const r = await fetch(`/api/lotti/${idLotto}?${qs.toString()}`);
+    const l = await r.json();
+    if (!r.ok) throw new Error(l.errore || "Lotto non disponibile");
+    document.getElementById("chi").textContent = `Lotto ${l.codiceLotto} · consultazione come ${ruolo}`;
+
+    const stato = l.stato === null
+      ? `<div class="stato" style="background:#eef1f5;color:#5b6778">Stato non visibile<small>riservato (RF-4.6)</small></div>`
+      : `<div class="stato ${l.stato.replace(" ", "-")}">${l.stato}<small>fase: ${l.fase}</small></div>`;
+    const nfcBox = l.nfc ? boxCertificato(l.nfc) : "";
+    const ultima = l.misure.length ? `${gradi(l.misure[l.misure.length - 1].valoreDecimi)} °C` : "–";
+    const escursioni = l.escursioni.length
+      ? l.escursioni.map((e) => `${e.durataMin} min (picco ${gradi(e.picco)} °C)`).join(", ") : "nessuna";
+    const verifica = l.verifica
+      ? (l.verifica.positivo ? "Positiva" : "Negativa: " + (l.verifica.motivazioni || l.verifica.motivi).join("; ")) : "non ancora eseguita";
+    const eventi = l.storico.filter((e) => e.evento !== "Gruppo misure").slice(-6).reverse()
+      .map((e) => `<div class="evento"><div class="ora">${new Date(e.ora * 1000).toLocaleTimeString("it-IT")} · blocco #${e.blocco}</div>
+                   <strong>${e.evento}</strong> — ${e.dettaglio}</div>`).join("");
+
+    // avvio della verifica con NAO dal tag NFC: solo se il sigillo e autentico e il lotto consegnato
+    let avvioNao = "";
+    if (l.verificaInAttesa) {
+      const daTelefono = l.verificaNfc
+        ? `Sigillo controllato con il telefono: <strong>${l.integritaNfc ? "integro" : "manomesso"}</strong>.
+           NAO non legge il QR e non fa domande.`
+        : "Avviata dal destinatario: NAO leggerà il QR del sigillo.";
+      avvioNao = `<div class="card avvio-nao"><strong>Verifica in attesa del robot NAO</strong>
+        <p>${daTelefono} Avvia il comportamento su NAO.</p></div>`;
+    } else if (l.nfc && l.nfc.esito === "autentico" && l.fase === "Consegnato" && ruolo === "destinatario") {
+      avvioNao = `<div class="card avvio-nao">
+        <strong>Controllo del sigillo</strong>
+        <p>Il tag è originale. Guarda il sigillo sul lotto: è integro?</p>
+        <div class="scelte">
+          <button class="integro" onclick="avviaVerificaNfc(true)">✔ Sigillo integro</button>
+          <button class="manomesso" onclick="avviaVerificaNfc(false)">✖ Sigillo manomesso</button>
+        </div>
+        <p>La scelta avvia la verifica di arrivo: poi avvia il comportamento su NAO.</p></div>`;
+    }
+
+    document.getElementById("contenuto").innerHTML = `
+      ${stato}
+      ${nfcBox}
+      ${avvioNao}
+      <div class="card">
+        <div class="riga"><span>Farmaco</span><span>${l.farmaco} · ${l.quantita} pz</span></div>
+        <div class="riga"><span>Intervallo ammesso</span><span>${gradi(l.tMinDecimi)} – ${gradi(l.tMaxDecimi)} °C</span></div>
+        <div class="riga"><span>Tolleranza</span><span>${l.durataMaxMin} min fuori intervallo</span></div>
+        <div class="riga"><span>Ultima temperatura</span><span>${ultima}</span></div>
+        <div class="riga"><span>Misure registrate</span><span>${l.numeroMisure} in ${l.numeroGruppi} gruppi</span></div>
+        <div class="riga"><span>Escursioni</span><span>${escursioni}</span></div>
+        <div class="riga"><span>Verifica di arrivo</span><span>${verifica}</span></div>
+      </div>
+      <div class="card"><h2>Ultimi eventi sulla blockchain</h2>${eventi || '<p class="nota">Nessun evento</p>'}</div>
+      <p class="nota">Dati letti dallo smart contract · aggiornamento automatico</p>`;
+  } catch (e) {
+    document.getElementById("contenuto").innerHTML = `<div class="errore">${e.message}</div>`;
+  }
+}
+// Certificato di originalità del sigillo
+function boxCertificato(c) {
+  const stile = { autentico: "autentico", attenzione: "attenzione", non_autentico: "contraffatto" }[c.esito] || "neutro";
+  const titolo = {
+    autentico: "✔ Sigillo originale",
+    attenzione: "⚠ Tag originale: attenzione",
+    non_autentico: "✖ Sigillo NON originale"
+  }[c.esito] || "Verifica del sigillo non eseguita";
+  const ora = (t) => new Date(t * 1000).toLocaleString("it-IT");
+  let prova = "";
+  if (c.blockchain) {
+    prova += `Tag registrato sulla blockchain al blocco #${c.blockchain.blocco} il ${ora(c.blockchain.quando)}` +
+             ` · impronta ${esc(c.blockchain.impronta.slice(0, 14))}…<br>`;
+  }
+  if (c.uid) prova += `UID letto dal tag: ${esc(c.uid)}<br>`;
+  const s = c.scansioni;
+  if (s && s.numero) {
+    prova += `Scansioni del tag: ${s.numero} da ${s.dispositivi} ${s.dispositivi === 1 ? "dispositivo" : "dispositivi"}` +
+             (s.rifiutate ? ` · ${s.rifiutate} con tag non originale` : "");
+  }
+  return `<div class="nfc-box ${stile}"><strong>${titolo}</strong>${esc(c.messaggio)}` +
+         (prova ? `<span class="prova">${prova}</span>` : "") + `</div>`;
+}
+
+// una scansione del tag = un'apertura della pagina (gli aggiornamenti automatici non contano)
+async function registraScansione() {
+  if (uidNfc === null && macNfc === null) return;
+  try {
+    await fetch(`/api/lotti/${idLotto}/scansione-nfc`, {
+      method: "POST", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ uid: uidNfc, mac: macNfc })
+    });
+  } catch (e) { /* la pagina mostra comunque il certificato con carica() */ }
+}
+
+async function avviaVerificaNfc(integro) {
+  if (!integro && !confirm("Confermi che il sigillo è manomesso? Il lotto risulterà non utilizzabile.")) return;
+  document.querySelectorAll(".avvio-nao button").forEach((b) => { b.disabled = true; });
+  const box = document.getElementById("messaggio-nao");
+  try {
+    const r = await fetch(`/api/lotti/${idLotto}/avvia-verifica-nfc?ruolo=${encodeURIComponent(ruolo)}`, {
+      method: "POST", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ uid: uidNfc, mac: macNfc, integro })
+    });
+    const d = await r.json();
+    if (!r.ok) throw new Error(d.errore || "Verifica non avviata");
+    box.innerHTML = `<div class="nfc-box autentico">${esc(d.messaggio)}</div>`;
+  } catch (e) {
+    box.innerHTML = `<div class="errore">${esc(e.message)}</div>`;
+  }
+  carica();
+}
+
+registraScansione().then(carica);
+setInterval(carica, 3000);
+</script>
+</body>
+</html>

@@ -1,0 +1,167 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Farmachain – Demo</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <header>
+    <span class="logo">Farmachain</span>
+    <div id="utente-box" class="nascosto">
+      <span class="account" id="account-attivo"></span>
+      <button id="btn-esci" class="esci">Esci</button>
+    </div>
+  </header>
+
+  <main>
+    <!-- ===================== ACCESSO ===================== -->
+    <section class="card" id="pannello-login">
+      <h2>Accedi a Farmachain</h2>
+      <p class="nota">Scegli l'account con cui entrare. Il ruolo non si sceglie: è quello registrato dal gestore nel contratto.</p>
+      <form id="form-login">
+        <div id="elenco-account"></div>
+        <p class="errore-login" id="errore-login" role="alert"></p>
+        <button type="submit">Accedi</button>
+      </form>
+      <p class="nota">Gli account sono conti della blockchain Ethereum simulata dal server. In un sistema reale l'accesso avverrebbe con il wallet dell'utente e il ruolo verrebbe letto dal contratto.</p>
+    </section>
+
+    <div id="area-lavoro" class="nascosto">
+    <div id="messaggio" role="status" aria-live="polite"></div>
+
+    <!-- ===================== MITTENTE ===================== -->
+    <section class="card pannello" id="pannello-mittente">
+      <h2>Registra un nuovo lotto (Partenza)</h2>
+      <form id="form-lotto" novalidate>
+        <div class="griglia">
+          <label>Codice lotto <input id="codiceLotto" value="LOTTO-001" required></label>
+          <label>Farmaco <input id="farmaco" value="Vaccino X" required></label>
+          <label>Quantità <input id="quantita" type="number" min="1" step="1" value="100" required></label>
+          <label>T minima (°C) <input id="tMin" type="number" step="0.1" value="2" required></label>
+          <label>T massima (°C) <input id="tMax" type="number" step="0.1" value="8" required></label>
+          <label>Max fuori intervallo (min) <input id="durataMax" type="number" min="1" step="1" value="15" required></label>
+          <label>Trasportatore <select id="selTrasportatore"></select></label>
+          <label>Destinatario <select id="selDestinatario"></select></label>
+        </div>
+        <p class="nota">Il sigillo di integrità e il sensore IoT vengono assegnati dal sistema tra quelli registrati dal gestore.</p>
+        <button type="submit">Registra lotto</button>
+      </form>
+    </section>
+
+    <!-- ===================== TRASPORTATORE ===================== -->
+    <section class="card pannello nascosto" id="pannello-trasportatore">
+      <h2>Trasporto</h2>
+      <div class="azioni">
+        <button id="btn-prendi">Prendi in carico</button>
+        <button id="btn-consegna">Consegna</button>
+      </div>
+      <p class="nota">Il trasportatore non vede lo stato del lotto, per evitare il conflitto d'interesse (RF-4.6).</p>
+    </section>
+
+    <!-- ===================== DESTINATARIO ===================== -->
+    <section class="card pannello nascosto" id="pannello-destinatario">
+      <h2>Verifica di arrivo con robot NAO</h2>
+      <p class="nota">Quando il lotto è consegnato, avvia la verifica (RF-3.1), poi avvia il comportamento su NAO e mostragli il QR del sigillo.</p>
+      <button id="btn-avvia-verifica">Avvia verifica con NAO</button>
+      <p id="stato-verifica" class="nota"></p>
+      <div id="esito-nao" aria-live="polite"></div>
+
+      <details class="riserva">
+        <summary>Riserva: verifica senza robot</summary>
+        <p class="nota">Esegue la stessa transazione del robot dal PC, se NAO non è disponibile durante la demo.</p>
+        <div class="azioni">
+          <label class="spunta"><input type="checkbox" id="chkIntegro" checked> Il sigillo è fisicamente integro</label>
+          <label class="spunta"><input type="checkbox" id="chkCodiceErrato"> Simula codice del sigillo diverso</label>
+        </div>
+        <button id="btn-nao" class="secondario">Simula la scansione di NAO</button>
+      </details>
+    </section>
+
+    <!-- ===================== GESTORE ===================== -->
+    <section class="card pannello nascosto" id="pannello-gestore">
+      <h2>Gestore del sistema</h2>
+
+      <h3>Simulazione sul lotto selezionato</h3>
+      <div class="azioni">
+        <button id="btn-anomalia" class="avviso">Provoca anomalia di temperatura</button>
+        <button id="btn-blackout" class="avviso">Interrompi trasmissione (6 misure = 30 min)</button>
+        <button id="btn-guasto" class="avviso">Guasto del sensore (6 misure perse = 30 min)</button>
+        <button id="btn-contraffatta" class="avviso">Invia misura contraffatta</button>
+      </div>
+      <p id="stato-simulazione" class="nota"></p>
+
+      <h3>Sigillo e tag NFC del lotto selezionato</h3>
+      <div id="info-lotto-gestore" class="nota"></div>
+      <form id="form-nfc" class="riga-nfc nascosto">
+        <label>UID scheda MIFARE Classic (4 byte hex)
+          <input id="uidNfc" placeholder="es. 04:A1:B2:C3" maxlength="14">
+        </label>
+        <button type="submit" id="btn-salva-nfc" class="secondario">Registra il tag sulla blockchain e genera l'URL</button>
+      </form>
+
+      <h3>Dispositivi registrati</h3>
+      <div class="due-colonne">
+        <div>
+          <table>
+            <thead><tr><th>Sensore</th><th>Lotto</th></tr></thead>
+            <tbody id="tab-sensori"></tbody>
+          </table>
+          <button id="btn-nuovo-sensore" class="secondario">+ Registra sensore</button>
+        </div>
+        <div>
+          <table>
+            <thead><tr><th>Sigillo</th><th>Lotto</th><th>QR</th></tr></thead>
+            <tbody id="tab-sigilli"></tbody>
+          </table>
+          <button id="btn-nuovo-sigillo" class="secondario">+ Registra sigillo</button>
+        </div>
+      </div>
+
+      <h3>Blockchain</h3>
+      <button id="btn-gas" class="secondario">Mostra costi delle transazioni (gas)</button>
+      <div id="esito-gas"></div>
+    </section>
+
+    <!-- ===================== ENTE REGOLATORE ===================== -->
+    <section class="card pannello nascosto" id="pannello-regolatore">
+      <h2>Ente regolatore</h2>
+      <p class="nota">Consultazione in sola lettura dello storico di tutti i lotti (RF-4.8): seleziona un lotto qui sotto.</p>
+    </section>
+
+    <!-- ===================== PARTE COMUNE ===================== -->
+    <section class="card">
+      <label for="selLotto">Lotto</label>
+      <select id="selLotto"></select>
+      <div id="dettaglio-lotto"></div>
+    </section>
+
+    <section class="card nascosto" id="sezione-grafico">
+      <h2>Temperatura misurata dal sensore</h2>
+      <canvas id="grafico" height="260" aria-label="Grafico delle temperature del lotto"></canvas>
+      <p class="legenda">
+        <span class="pallino online"></span> misura in tempo reale
+        <span class="pallino offline"></span> misura recuperata offline
+        <span class="banda"></span> intervallo ammesso
+      </p>
+    </section>
+
+    <section class="card">
+      <div class="intestazione-storico">
+        <h2>Storico</h2>
+        <label class="spunta"><input type="checkbox" id="chkMisure"> mostra anche i gruppi di misure</label>
+      </div>
+      <table>
+        <thead><tr><th>Ora</th><th>Evento</th><th>Attore</th><th>Dettaglio</th><th>Blocco · transazione</th></tr></thead>
+        <tbody id="tab-storico"></tbody>
+      </table>
+    </section>
+    </div>
+  </main>
+
+  <!-- La blockchain e la simulazione dei sensori ora girano sul server (server.py):
+       la pagina parla solo con le sue API. -->
+  <script src="js/app.js"></script>
+</body>
+</html>
