@@ -25,7 +25,7 @@ import urllib2
 # ------------------------------------------------------------------
 IP_PC = "192.168.X.X"          # IP del PC su cui gira server.py
 PORTA = 5000
-CHIAVE_NAO = "cambia-questa-chiave-farmachain-2026"   # UGUALE a CHIAVE_NAO in server.py
+CHIAVE_NAO = "NAO"   # UGUALE a CHIAVE_NAO in server.py
 TIMEOUT_QR = 20                # secondi per mostrare il sigillo
 TIMEOUT_RISPOSTA = 20          # secondi per toccare la testa
 
