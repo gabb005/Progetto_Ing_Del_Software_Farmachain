@@ -14,7 +14,7 @@ import urllib.error
 import urllib.request
 
 SERVER = "http://172.20.10.4:5000"
-CHIAVE_NAO = b"cambia-questa-chiave-farmachain-2026"   # uguale a server.py
+CHIAVE_NAO = b"NAO"   # uguale a server.py
 
 
 def chiama(percorso, corpo=None):
